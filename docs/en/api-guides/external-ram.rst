@@ -26,7 +26,7 @@ Hardware
 
     .. only:: esp32 or esp32s2 or esp32s3
 
-        Some PSRAM chips are 1.8 V devices and some are 3.3 V. The working voltage of the PSRAM chip must match the working voltage of the flash component. Consult the datasheet for your PSRAM chip and {IDF_TARGET_NAME} device to find out the working voltages. For a 1.8 V PSRAM chip, make sure to either set the MTDI pin to a high signal level on bootup, or program {IDF_TARGET_NAME} eFuses to always use the VDD_SIO level of 1.8 V. Not doing this can damage the PSRAM and/or flash chip.
+        Some PSRAM chips are 1.8 V devices and some are 3.3 V. The working voltage of the PSRAM chip must match the working voltage of the flash component. Consult the datasheet for your PSRAM chip and {IDF_TARGET_NAME} device to find out the working voltages. For a 1.8 V PSRAM chip, make sure to either set the MTDI pin to a high signal level on boot-up, or program {IDF_TARGET_NAME} eFuses to always use the VDD_SIO level of 1.8 V. Not doing this can damage the PSRAM and/or flash chip.
 
     .. only:: esp32p4
 
@@ -55,8 +55,7 @@ ESP-IDF fully supports the use of external RAM in applications. Once the externa
     * :ref:`external_ram_config_malloc` (default)
     * :ref:`external_ram_config_bss`
     :esp32: * :ref:`external_ram_config_noinit`
-    :SOC_SPIRAM_XIP_SUPPORTED: * :ref:`external_ram_config_instructions`
-    :SOC_SPIRAM_XIP_SUPPORTED: * :ref:`external_ram_config_rodata`
+    :SOC_SPIRAM_XIP_SUPPORTED: * :ref:`external_ram_config_xip`
 
 .. _external_ram_config_memory_map:
 
@@ -137,35 +136,53 @@ Remaining external RAM can also be added to the capability heap allocator using 
 
 .. only:: SOC_SPIRAM_XIP_SUPPORTED
 
-    .. _external_ram_config_instructions:
+    .. only:: esp32s2 or esp32s3
 
-    Move Instructions in Flash to PSRAM
-    -----------------------------------
+        Move Instructions in Flash to PSRAM
+        -----------------------------------
 
-    The :ref:`CONFIG_SPIRAM_FETCH_INSTRUCTIONS` option allows the flash ``.text`` sections (use for instructions) to be placed in PSRAM.
+        The :ref:`CONFIG_SPIRAM_FETCH_INSTRUCTIONS` option allows the flash ``.text`` sections (for instructions) to be placed in PSRAM.
 
-    By enabling the :ref:`CONFIG_SPIRAM_FETCH_INSTRUCTIONS` option
+        By enabling the :ref:`CONFIG_SPIRAM_FETCH_INSTRUCTIONS` option,
 
-    - Instructions from the ``.text`` sections of flash are moved into PSRAM on system startup.
+        - Instructions from the ``.text`` sections of flash are moved into PSRAM on system startup.
 
-    - The corresponding virtual memory range of those instructions will also be re-mapped to PSRAM.
+        - The corresponding virtual memory range of those instructions will also be re-mapped to PSRAM.
 
-    If :ref:`CONFIG_SPIRAM_RODATA` is also enabled, the cache will not be disabled during an SPI1 flash operation. You do not need to make sure ISRs, ISR callbacks and involved data are placed in internal RAM, thus internal RAM usage can be optimized.
+        Move Read-Only Data in Flash to PSRAM
+        ---------------------------------------
 
-    .. _external_ram_config_rodata:
+        The :ref:`CONFIG_SPIRAM_RODATA` option allows the flash ``.rodata`` sections (for read only data) to be placed in PSRAM.
 
-    Move Read-Only Data in Flash to PSRAM
-    ---------------------------------------
+        By enabling the :ref:`CONFIG_SPIRAM_RODATA` option,
 
-    The :ref:`CONFIG_SPIRAM_RODATA` option allows the flash ``.rodata`` sections (use for read only data) to be placed in PSRAM.
+        - Instructions from the ``.rodata`` sections of flash are moved into PSRAM on system startup.
 
-    By enabling the :ref:`CONFIG_SPIRAM_RODATA` option
+        - The corresponding virtual memory range of those rodata will also be re-mapped to PSRAM.
 
-    - Instructions from the ``.rodata`` sections of flash are moved into PSRAM on system startup.
+        .. _external_ram_config_xip:
 
-    - The corresponding virtual memory range of those rodata will also be re-mapped to PSRAM.
+        Execute In Place (XiP) from PSRAM
+        ------------------------------------
 
-    If :ref:`CONFIG_SPIRAM_FETCH_INSTRUCTIONS` is also enabled, the cache will not be disabled during an SPI1 flash operation. You do not need to make sure ISRs, ISR callbacks and involved data are placed in internal RAM, thus internal RAM usage can be optimized.
+        The :ref:`CONFIG_SPIRAM_XIP_FROM_PSRAM` is a helper option for you to select both the :ref:`CONFIG_SPIRAM_FETCH_INSTRUCTIONS` and :ref:`CONFIG_SPIRAM_RODATA`.
+
+        The benefits of XiP from PSRAM is:
+
+        - PSRAM access speed is faster than Flash access. So the performance is better.
+
+        - The cache will not be disabled during an SPI1 flash operation, thus optimizing the code execution performance during SPI1 flash operations. For ISRs, ISR callbacks and data which might be accessed during this period, you do not need to place them in internal RAM, thus internal RAM usage can be optimized. This feature is useful for high throughput peripheral involved applications to improve the performance during SPI1 flash operations.
+
+    .. only:: esp32p4
+
+        .. _external_ram_config_xip:
+
+        Execute In Place (XiP) from PSRAM
+        ------------------------------------
+
+        The :ref:`CONFIG_SPIRAM_XIP_FROM_PSRAM` option enables the executable in place (XiP) from PSRAM feature. With this option sections that are normally placed in flash, ``.text`` (for instructions) and ``.rodata`` (for read only data), will be loaded in PSRAM.
+
+        With this option enabled, the cache will not be disabled during an SPI1 flash operation, so code that requires executing during an SPI1 flash operation does not have to be placed in internal RAM. Because P4 flash and PSRAM are using two separate SPI buses, moving flash content to PSRAM will actually increase the load of the PSRAM MSPI bus, so the exact impact on performance will be dependent on your app usage of PSRAM. For example, as the PSRAM bus speed could be much faster than flash bus speed, if the instructions and data that are used to be in flash are not accessed very frequently, you might get better performance with this option enabled. We suggest doing performance profiling to determine if enabling this option.
 
 Restrictions
 ============

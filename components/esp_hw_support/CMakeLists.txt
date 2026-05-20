@@ -38,6 +38,7 @@ if(NOT BOOTLOADER_BUILD)
                      "port/${target}/esp_clk_tree.c"
                      "port/esp_clk_tree_common.c"
                      "dma/esp_dma_utils.c"
+                     "dma/gdma_link.c"
                      "spi_share_hw_ctrl.c"
                      "spi_bus_lock.c")
 
@@ -68,17 +69,24 @@ if(NOT BOOTLOADER_BUILD)
     endif()
 
     if(CONFIG_SOC_GDMA_SUPPORTED)
-        list(APPEND srcs "dma/gdma.c")
+        list(APPEND srcs "dma/gdma.c" "deprecated/gdma_legacy.c")
         if(CONFIG_SOC_GDMA_SUPPORT_SLEEP_RETENTION)
             list(APPEND srcs "dma/gdma_sleep_retention.c")
         endif()
         if(CONFIG_SOC_GDMA_SUPPORT_ETM)
             list(APPEND srcs "dma/gdma_etm.c")
         endif()
+        if(CONFIG_SOC_GDMA_SUPPORT_CRC)
+            list(APPEND srcs "dma/gdma_crc.c")
+        endif()
     endif()
 
     if(CONFIG_SOC_GP_LDO_SUPPORTED)
-        list(APPEND srcs "ldo/esp_ldo.c" "ldo/esp_ldo_regulator.c")
+        list(APPEND srcs "ldo/esp_ldo_regulator.c")
+    endif()
+
+    if(CONFIG_SOC_DEBUG_PROBE_SUPPORTED)
+        list(APPEND srcs "debug_probe/debug_probe.c")
     endif()
 
     if(CONFIG_SOC_ASYNC_MEMCPY_SUPPORTED)
@@ -152,12 +160,13 @@ if(NOT BOOTLOADER_BUILD)
 
     if(CONFIG_IDF_TARGET_ESP32C5)
         list(REMOVE_ITEM srcs
-                "sleep_modes.c"       # TODO: [ESP32C5] IDF-8638, IDF-8640
-                "sleep_wake_stub.c"   # TODO: [ESP32C5] IDF-8638, IDF-8640
-                "sleep_gpio.c"        # TODO: [ESP32C5] IDF-8638, IDF-8640
-                "port/esp_clk_tree_common.c"    # TODO: [ESP32C5] IDF-8638, IDF-8640
+                "sleep_modes.c"       # TODO: [ESP32C5] IDF-8638
+                "sleep_modem.c"       # TODO: [ESP32C5] IDF-8638
+                "sleep_wake_stub.c"   # TODO: [ESP32C5] IDF-8638
+                "sleep_gpio.c"        # TODO: [ESP32C5] IDF-8638
             )
     endif()
+
     if(CONFIG_IDF_TARGET_ESP32C61)  # TODO: [ESP32C61] IDF-9245, IDF-9247, IDF-9248
         list(REMOVE_ITEM srcs
                 "sleep_cpu.c"
@@ -165,7 +174,6 @@ if(NOT BOOTLOADER_BUILD)
                 "sleep_modes.c"
                 "sleep_wake_stub.c"
                 "sleep_gpio.c"
-                "port/esp_clk_tree_common.c"
             )
     endif()
 else()
@@ -173,16 +181,23 @@ else()
     list(APPEND priv_requires "esp_system")
 endif()
 
+set(public_include_dirs "include" "include/soc" "include/soc/${target}"
+                        "dma/include" "ldo/include" "debug_probe/include")
+
 idf_component_register(SRCS ${srcs}
-                       INCLUDE_DIRS include include/soc include/soc/${target} dma/include ldo/include
+                       INCLUDE_DIRS ${public_include_dirs}
                        PRIV_INCLUDE_DIRS port/include include/esp_private
                        REQUIRES ${requires}
                        PRIV_REQUIRES "${priv_requires}"
-                       LDFRAGMENTS linker.lf dma/linker.lf)
+                       LDFRAGMENTS linker.lf dma/linker.lf ldo/linker.lf)
 
 idf_build_get_property(target IDF_TARGET)
 add_subdirectory(port/${target})
 add_subdirectory(lowpower)
+
+if(CONFIG_COMPILER_STATIC_ANALYZER AND CMAKE_C_COMPILER_ID STREQUAL "GNU") # TODO IDF-10229
+    target_compile_options(${COMPONENT_LIB} PRIVATE "-fno-analyzer")
+endif()
 
 if(NOT BOOTLOADER_BUILD)
     if(CONFIG_SPIRAM)

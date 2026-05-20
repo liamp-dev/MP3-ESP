@@ -183,6 +183,10 @@ config SOC_LP_PERIPH_SHARE_INTERRUPT
     bool
     default y
 
+config SOC_PM_SUPPORTED
+    bool
+    default y
+
 config SOC_XTAL_SUPPORT_40M
     bool
     default y
@@ -323,6 +327,10 @@ config SOC_CPU_HAS_FLEXIBLE_INTC
     bool
     default y
 
+config SOC_CPU_HAS_CSR_PC
+    bool
+    default y
+
 config SOC_CPU_BREAKPOINTS_NUM
     int
     default 8
@@ -395,6 +403,10 @@ config SOC_GPIO_DEEP_SLEEP_WAKE_VALID_GPIO_MASK
     int
     default 0
 
+config SOC_GPIO_DEEP_SLEEP_WAKE_SUPPORTED_PIN_CNT
+    int
+    default 6
+
 config SOC_GPIO_VALID_DIGITAL_IO_PAD_MASK
     hex
     default 0x00000000003FFFC0
@@ -402,6 +414,10 @@ config SOC_GPIO_VALID_DIGITAL_IO_PAD_MASK
 config SOC_GPIO_CLOCKOUT_BY_GPIO_MATRIX
     bool
     default y
+
+config SOC_GPIO_CLOCKOUT_CHANNEL_NUM
+    int
+    default 3
 
 config SOC_DEDIC_GPIO_OUT_CHANNELS_NUM
     int
@@ -416,6 +432,10 @@ config SOC_DEDIC_PERIPH_ALWAYS_ENABLE
     default y
 
 config SOC_I2C_NUM
+    int
+    default 1
+
+config SOC_HP_I2C_NUM
     int
     default 1
 
@@ -606,6 +626,14 @@ config SOC_RTC_CNTL_CPU_PD_DMA_BUS_WIDTH
 config SOC_RTC_CNTL_CPU_PD_REG_FILE_NUM
     int
     default 108
+
+config SOC_SLEEP_SYSTIMER_STALL_WORKAROUND
+    bool
+    default y
+
+config SOC_SLEEP_TGWDT_STOP_WORKAROUND
+    bool
+    default y
 
 config SOC_RTCIO_PIN_COUNT
     int

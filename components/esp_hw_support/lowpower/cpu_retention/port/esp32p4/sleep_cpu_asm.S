@@ -10,7 +10,8 @@
 #include "sdkconfig.h"
 
 #include "soc/cache_reg.h"
-#define MTVT              (0x307)
+#define CACHE_MAP_L1_CACHE_MASK     (BIT(0) | BIT(1) | BIT(4))
+#define MTVT                        (0x307)
 
     .section    .tcm.data,"aw"
     .global     rv_core_critical_regs_frame
@@ -117,28 +118,6 @@ rv_core_critical_regs_save:
     mv      t3, t0
     csrr    t0, mscratch
     sw      t0, RV_SLP_CTX_T0(t3)
-
-    /* writeback dcache is required here!!! */
-    la      t0, CACHE_SYNC_MAP_REG
-    li      t1, 0x10                        /* map l1 dcache */
-    sw      t1, 0x0(t0)                     /* set EXTMEM_CACHE_SYNC_MAP_REG bit 4 */
-    la      t2, CACHE_SYNC_ADDR_REG
-    sw      zero, 0x0(t2)                   /* clear EXTMEM_CACHE_SYNC_ADDR_REG */
-    la      t0, CACHE_SYNC_SIZE_REG
-    sw      zero, 0x0(t0)                   /* clear EXTMEM_CACHE_SYNC_SIZE_REG */
-
-    la      t1, CACHE_SYNC_CTRL_REG
-    lw      t2, 0x0(t1)
-    ori     t2, t2, 0x4
-    sw      t2, 0x0(t1)
-
-    li      t0, 0x10                        /* SYNC_DONE bit */
-wait_sync_done:
-    lw      t2, 0x0(t1)
-    and     t2, t0, t2
-    beqz    t2, wait_sync_done
-
-    lw      t0, RV_SLP_CTX_T0(t3)
     lw      t1, RV_SLP_CTX_T1(t3)
     lw      t2, RV_SLP_CTX_T2(t3)
     lw      t3, RV_SLP_CTX_T3(t3)
@@ -176,7 +155,7 @@ rv_core_critical_regs_restore:
 /* Core 0 is wakeup core, Invalidate L1 Cache here */
     /* Invalidate L1 cache is required here!!! */
     la      t0, CACHE_SYNC_MAP_REG
-    li      t1, 0x7                         /* map l1 i/dcache */
+    li      t1, CACHE_MAP_L1_CACHE_MASK     /* map l1 i/dcache */
     sw      t1, 0x0(t0)                     /* set EXTMEM_CACHE_SYNC_MAP_REG bit 4 */
     la      t2, CACHE_SYNC_ADDR_REG
     sw      zero, 0x0(t2)                   /* clear EXTMEM_CACHE_SYNC_ADDR_REG */

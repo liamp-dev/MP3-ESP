@@ -18,15 +18,11 @@ if(NOT BOOTLOADER_BUILD)
 
 endif()
 
-# TODO: [ESP32C61] IDF-9250, [ESP32C61] IDF-9276
+# TODO: [ESP32C61] IDF-9250
 if(CONFIG_IDF_TARGET_ESP32C61)
     list(REMOVE_ITEM srcs
-        "pmu_param.c"
-        "pmu_init.c"
         "pmu_sleep.c"
         "sar_periph_ctrl.c"
-        "esp_crypto_lock.c"
-        "ocode_init.c"
     )
 endif()
 

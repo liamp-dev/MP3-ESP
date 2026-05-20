@@ -117,18 +117,12 @@ extern "C" {
 #define IO_MUX_GPIO19_REG                   PERIPHS_IO_MUX_U_PAD_SPIHD
 #define IO_MUX_GPIO20_REG                   PERIPHS_IO_MUX_U_PAD_SPICLK
 #define IO_MUX_GPIO21_REG                   PERIPHS_IO_MUX_U_PAD_SPID
-#define IO_MUX_GPIO22_REG                   PERIPHS_IO_MUX_U_PAD_GPIO22
-#define IO_MUX_GPIO23_REG                   PERIPHS_IO_MUX_U_PAD_GPIO23
-#define IO_MUX_GPIO24_REG                   PERIPHS_IO_MUX_U_PAD_GPIO24
 
 #define PIN_FUNC_GPIO								1
 
 #define GPIO_PAD_PULLUP(num) do{PIN_PULLDWN_DIS(IOMUX_REG_GPIO##num);PIN_PULLUP_EN(IOMUX_REG_GPIO##num);}while(0)
 #define GPIO_PAD_PULLDOWN(num) do{PIN_PULLUP_DIS(IOMUX_REG_GPIO##num);PIN_PULLDWN_EN(IOMUX_REG_GPIO##num);}while(0)
 #define GPIO_PAD_SET_DRV(num, drv) PIN_SET_DRV(IOMUX_REG_GPIO##num, drv)
-
-#define U0RXD_GPIO_NUM               10
-#define U0TXD_GPIO_NUM               11
 
 #define SPI_HD_GPIO_NUM              19
 #define SPI_WP_GPIO_NUM              17
@@ -137,13 +131,18 @@ extern "C" {
 #define SPI_D_GPIO_NUM               21
 #define SPI_Q_GPIO_NUM               16
 
+#define USB_INT_PHY0_DM_GPIO_NUM     12
+#define USB_INT_PHY0_DP_GPIO_NUM     13
+
+#define EXT_OSC_SLOW_GPIO_NUM        0
+
 #define MAX_RTC_GPIO_NUM              7
-#define MAX_PAD_GPIO_NUM             30
-#define MAX_GPIO_NUM                 34
+#define MAX_PAD_GPIO_NUM             21
+#define MAX_GPIO_NUM                 28
 #define HIGH_IO_HOLD_BIT_SHIFT       32
 
-#define REG_IO_MUX_BASE DR_REG_IO_MUX_BASE
-#define PIN_CTRL                          (REG_IO_MUX_BASE +0x00)
+#define REG_IO_MUX_BASE                             DR_REG_IO_MUX_BASE
+#define PIN_CTRL                                    (REG_IO_MUX_BASE +0x00)
 #define PAD_POWER_SEL                               BIT(15)
 #define PAD_POWER_SEL_V                             0x1
 #define PAD_POWER_SEL_M                             BIT(15)
@@ -276,18 +275,6 @@ extern "C" {
 #define PERIPHS_IO_MUX_U_PAD_SPID                 (REG_IO_MUX_BASE + 0x54)
 #define FUNC_SPID_GPIO21                                                 1
 #define FUNC_SPID_SPID                                                   0
-
-#define PERIPHS_IO_MUX_U_PAD_GPIO22               (REG_IO_MUX_BASE + 0x58)
-#define FUNC_GPIO22_GPIO22                                               1
-#define FUNC_GPIO22_GPIO22_0                                             0
-
-#define PERIPHS_IO_MUX_U_PAD_GPIO23               (REG_IO_MUX_BASE + 0x5C)
-#define FUNC_GPIO23_GPIO23                                               1
-#define FUNC_GPIO23_GPIO23_0                                             0
-
-#define PERIPHS_IO_MUX_U_PAD_GPIO24               (REG_IO_MUX_BASE + 0x60)
-#define FUNC_GPIO24_GPIO24                                               1
-#define FUNC_GPIO24_GPIO24_0                                             0
 
 /** IO_MUX_DATE_REG register
  *  Version control register

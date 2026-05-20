@@ -7,9 +7,11 @@
 #include <sys/param.h>
 #include <inttypes.h>
 #include <string.h>
+#include "sys/lock.h"
 #include "sdkconfig.h"
 #include "esp_check.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
 #include "esp_heap_caps.h"
 #include "esp_rom_caps.h"
 #include "soc/soc_caps.h"
@@ -17,6 +19,7 @@
 #include "hal/cache_hal.h"
 #include "hal/cache_ll.h"
 #include "esp_cache.h"
+#include "esp_compiler.h"
 #include "esp_private/esp_cache_private.h"
 #include "esp_private/critical_section.h"
 
@@ -25,6 +28,58 @@ static const char *TAG = "cache";
 #define ALIGN_UP_BY(num, align) (((num) + ((align) - 1)) & ~((align) - 1))
 
 DEFINE_CRIT_SECTION_LOCK_STATIC(s_spinlock);
+#if CONFIG_ESP_MM_CACHE_MSYNC_C2M_CHUNKED_OPS
+static _lock_t s_mutex;
+#endif
+
+#if SOC_CACHE_WRITEBACK_SUPPORTED
+static void s_c2m_ops(uint32_t vaddr, size_t size)
+{
+#if CONFIG_ESP_MM_CACHE_MSYNC_C2M_CHUNKED_OPS
+    if (!xPortInIsrContext()) {
+        bool valid = true;
+        size_t offset = 0;
+        while (offset < size) {
+            size_t chunk_len = ((size - offset) > CONFIG_ESP_MM_CACHE_MSYNC_C2M_CHUNKED_OPS_MAX_LEN) ? CONFIG_ESP_MM_CACHE_MSYNC_C2M_CHUNKED_OPS_MAX_LEN : (size - offset);
+            esp_os_enter_critical_safe(&s_spinlock);
+            valid &= cache_hal_writeback_addr(vaddr + offset, chunk_len);
+            esp_os_exit_critical_safe(&s_spinlock);
+            offset += chunk_len;
+        }
+        assert(valid);
+    } else
+#endif
+    {
+        bool valid = false;
+        esp_os_enter_critical_safe(&s_spinlock);
+        valid = cache_hal_writeback_addr(vaddr, size);
+        esp_os_exit_critical_safe(&s_spinlock);
+        assert(valid);
+    }
+}
+#endif
+
+//no ops if ISR context or critical section context
+static void s_acquire_mutex_from_task_context(void)
+{
+#if CONFIG_ESP_MM_CACHE_MSYNC_C2M_CHUNKED_OPS
+    if (xPortCanYield()) {
+        _lock_acquire(&s_mutex);
+        ESP_LOGD(TAG, "mutex is taken");
+    }
+#endif  //#if CONFIG_ESP_MM_CACHE_MSYNC_C2M_CHUNKED_OPS
+}
+
+//no ops if ISR context or critical section context
+static void s_release_mutex_from_task_context(void)
+{
+#if CONFIG_ESP_MM_CACHE_MSYNC_C2M_CHUNKED_OPS
+    if (xPortCanYield()) {
+        _lock_release(&s_mutex);
+        ESP_LOGD(TAG, "mutex is free");
+    }
+#endif  //#if CONFIG_ESP_MM_CACHE_MSYNC_C2M_CHUNKED_OPS
+}
 
 esp_err_t esp_cache_msync(void *addr, size_t size, int flags)
 {
@@ -56,6 +111,7 @@ esp_err_t esp_cache_msync(void *addr, size_t size, int flags)
         ESP_RETURN_ON_FALSE_ISR(aligned_addr, ESP_ERR_INVALID_ARG, TAG, "start address: 0x%" PRIx32 ", or the size: 0x%" PRIx32 " is(are) not aligned with cache line size (0x%" PRIx32 ")B", (uint32_t)addr, (uint32_t)size, cache_line_size);
     }
 
+    s_acquire_mutex_from_task_context();
     if (flags & ESP_CACHE_MSYNC_FLAG_DIR_M2C) {
         ESP_EARLY_LOGV(TAG, "M2C DIR");
 
@@ -75,11 +131,7 @@ esp_err_t esp_cache_msync(void *addr, size_t size, int flags)
         }
 
 #if SOC_CACHE_WRITEBACK_SUPPORTED
-
-        esp_os_enter_critical_safe(&s_spinlock);
-        valid = cache_hal_writeback_addr(vaddr, size);
-        esp_os_exit_critical_safe(&s_spinlock);
-        assert(valid);
+        s_c2m_ops(vaddr, size);
 
         if (flags & ESP_CACHE_MSYNC_FLAG_INVALIDATE) {
             esp_os_enter_critical_safe(&s_spinlock);
@@ -87,29 +139,28 @@ esp_err_t esp_cache_msync(void *addr, size_t size, int flags)
             esp_os_exit_critical_safe(&s_spinlock);
         }
         assert(valid);
-#endif
+#endif  //#if SOC_CACHE_WRITEBACK_SUPPORTED
     }
+    s_release_mutex_from_task_context();
 
     return ESP_OK;
 }
 
-esp_err_t esp_cache_aligned_malloc(size_t size, uint32_t flags, void **out_ptr, size_t *actual_size)
+//The esp_cache_aligned_malloc function is marked deprecated but also called by other
+//(also deprecated) functions in this file. In order to work around that generating warnings, it's
+//split into a non-deprecated internal function and the stubbed external deprecated function.
+static esp_err_t esp_cache_aligned_malloc_internal(size_t size, uint32_t heap_caps, void **out_ptr, size_t *actual_size)
 {
     ESP_RETURN_ON_FALSE_ISR(out_ptr, ESP_ERR_INVALID_ARG, TAG, "null pointer");
+    uint32_t valid_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA;
+    ESP_RETURN_ON_FALSE_ISR((heap_caps & valid_caps) > 0, ESP_ERR_INVALID_ARG, TAG, "not supported cap matches");
 
     uint32_t cache_level = CACHE_LL_LEVEL_INT_MEM;
-    uint32_t heap_caps = 0;
     uint32_t data_cache_line_size = 0;
     void *ptr = NULL;
 
-    if (flags & ESP_CACHE_MALLOC_FLAG_PSRAM) {
+    if (heap_caps & MALLOC_CAP_SPIRAM) {
         cache_level = CACHE_LL_LEVEL_EXT_MEM;
-        heap_caps |= MALLOC_CAP_SPIRAM;
-    } else {
-        heap_caps |= MALLOC_CAP_INTERNAL;
-        if (flags & ESP_CACHE_MALLOC_FLAG_DMA) {
-            heap_caps |= MALLOC_CAP_DMA;
-        }
     }
 
     data_cache_line_size = cache_hal_get_cache_line_size(cache_level, CACHE_TYPE_DATA);
@@ -119,8 +170,10 @@ esp_err_t esp_cache_aligned_malloc(size_t size, uint32_t flags, void **out_ptr, 
     }
 
     size = ALIGN_UP_BY(size, data_cache_line_size);
-    ptr = heap_caps_aligned_alloc(data_cache_line_size, size, heap_caps);
-    ESP_RETURN_ON_FALSE_ISR(ptr, ESP_ERR_NO_MEM, TAG, "no enough heap memory for (%"PRId32")B alignment", data_cache_line_size);
+    ptr = heap_caps_aligned_alloc(data_cache_line_size, size, (uint32_t)heap_caps);
+    if (!ptr) {
+        return ESP_ERR_NO_MEM;
+    }
 
     *out_ptr = ptr;
     if (actual_size) {
@@ -128,6 +181,12 @@ esp_err_t esp_cache_aligned_malloc(size_t size, uint32_t flags, void **out_ptr, 
     }
 
     return ESP_OK;
+}
+
+//this is the deprecated stub for the above function
+esp_err_t esp_cache_aligned_malloc(size_t size, uint32_t heap_caps, void **out_ptr, size_t *actual_size)
+{
+    return esp_cache_aligned_malloc_internal(size, heap_caps, out_ptr, actual_size);
 }
 
 esp_err_t esp_cache_aligned_malloc_prefer(size_t size, void **out_ptr, size_t *actual_size, size_t flag_nums, ...)
@@ -141,8 +200,8 @@ esp_err_t esp_cache_aligned_malloc_prefer(size_t size, void **out_ptr, size_t *a
     *out_ptr = NULL;
 
     while (flag_nums--) {
-        flags = va_arg(argp, uint32_t);
-        ret = esp_cache_aligned_malloc(size, flags, out_ptr, actual_size);
+        flags = va_arg(argp, int);
+        ret = esp_cache_aligned_malloc_internal(size, flags, out_ptr, actual_size);
         if (ret == ESP_OK) {
             break;
         }
@@ -152,7 +211,7 @@ esp_err_t esp_cache_aligned_malloc_prefer(size_t size, void **out_ptr, size_t *a
     return ret;
 }
 
-esp_err_t esp_cache_aligned_calloc(size_t n, size_t size, uint32_t flags, void **out_ptr, size_t *actual_size)
+esp_err_t esp_cache_aligned_calloc(size_t n, size_t size, uint32_t heap_caps, void **out_ptr, size_t *actual_size)
 {
     ESP_RETURN_ON_FALSE_ISR(out_ptr, ESP_ERR_INVALID_ARG, TAG, "null pointer");
 
@@ -164,7 +223,7 @@ esp_err_t esp_cache_aligned_calloc(size_t n, size_t size, uint32_t flags, void *
     ESP_RETURN_ON_FALSE_ISR(!ovf, ESP_ERR_INVALID_ARG, TAG, "wrong size, total size overflow");
 
     void *ptr = NULL;
-    ret = esp_cache_aligned_malloc(size_bytes, flags, &ptr, actual_size);
+    ret = esp_cache_aligned_malloc_internal(size_bytes, heap_caps, &ptr, actual_size);
     if (ret == ESP_OK) {
         memset(ptr, 0, size_bytes);
         *out_ptr = ptr;
@@ -191,12 +250,12 @@ esp_err_t esp_cache_aligned_calloc_prefer(size_t n, size_t size, void **out_ptr,
     int arg;
     for (int i = 0; i < flag_nums; i++) {
         arg = va_arg(argp, int);
-        ret = esp_cache_aligned_malloc_prefer(size_bytes, &ptr, actual_size, flag_nums, arg);
+        ret = esp_cache_aligned_malloc_internal(size_bytes, arg, &ptr, actual_size);
         if (ret == ESP_OK) {
+            ESP_COMPILER_DIAGNOSTIC_PUSH_IGNORE("-Wanalyzer-null-argument")
             memset(ptr, 0, size_bytes);
             *out_ptr = ptr;
-
-            arg = va_arg(argp, int);
+            ESP_COMPILER_DIAGNOSTIC_POP("-Wanalyzer-null-argument")
             break;
         }
 
@@ -206,14 +265,14 @@ esp_err_t esp_cache_aligned_calloc_prefer(size_t n, size_t size, void **out_ptr,
     return ret;
 }
 
-esp_err_t esp_cache_get_alignment(uint32_t flags, size_t *out_alignment)
+esp_err_t esp_cache_get_alignment(uint32_t heap_caps, size_t *out_alignment)
 {
     ESP_RETURN_ON_FALSE(out_alignment, ESP_ERR_INVALID_ARG, TAG, "null pointer");
 
     uint32_t cache_level = CACHE_LL_LEVEL_INT_MEM;
     uint32_t data_cache_line_size = 0;
 
-    if (flags & ESP_CACHE_MALLOC_FLAG_PSRAM) {
+    if (heap_caps & MALLOC_CAP_SPIRAM) {
         cache_level = CACHE_LL_LEVEL_EXT_MEM;
     }
 

@@ -87,21 +87,39 @@ def test_component_properties_are_set(idf_py: IdfPyFunc, test_app_copy: Path) ->
     assert 'SRCS:{}'.format((test_app_copy / 'main' / 'build_test_app.c').as_posix()) in ret.stdout, 'Component properties should be set'
 
 
-def test_component_overriden_dir(idf_py: IdfPyFunc, test_app_copy: Path, default_idf_env: EnvDict) -> None:
-    logging.info('Getting component overriden dir')
+def test_get_property_for_unknown_component(idf_py: IdfPyFunc, test_app_copy: Path) -> None:
+    logging.info('Getting property of unknown component fails gracefully')
+    append_to_file(test_app_copy / 'CMakeLists.txt', '\n'.join(['',
+                                                                'idf_component_get_property(VAR UNKNOWN PROP)']))
+    ret = idf_py('reconfigure', check=False)
+    assert "Failed to resolve component 'UNKNOWN'" in ret.stderr, ('idf_component_get_property '
+                                                                   'for unknown component should fail gracefully')
+
+
+def test_set_property_for_unknown_component(idf_py: IdfPyFunc, test_app_copy: Path) -> None:
+    logging.info('Setting property of unknown component fails gracefully')
+    append_to_file(test_app_copy / 'CMakeLists.txt', '\n'.join(['',
+                                                                'idf_component_set_property(UNKNOWN PROP VAL)']))
+    ret = idf_py('reconfigure', check=False)
+    assert "Failed to resolve component 'UNKNOWN'" in ret.stderr, ('idf_component_set_property '
+                                                                   'for unknown component should fail gracefully')
+
+
+def test_component_overridden_dir(idf_py: IdfPyFunc, test_app_copy: Path, default_idf_env: EnvDict) -> None:
+    logging.info('Getting component overridden dir')
     (test_app_copy / 'components' / 'hal').mkdir(parents=True)
     (test_app_copy / 'components' / 'hal' / 'CMakeLists.txt').write_text('\n'.join([
-        'idf_component_get_property(overriden_dir ${COMPONENT_NAME} COMPONENT_OVERRIDEN_DIR)',
-        'message(STATUS overriden_dir:${overriden_dir})']))
+        'idf_component_get_property(overridden_dir ${COMPONENT_NAME} COMPONENT_OVERRIDEN_DIR)',
+        'message(STATUS overridden_dir:${overridden_dir})', 'idf_component_register()']))
     ret = idf_py('reconfigure')
     idf_path = Path(default_idf_env.get('IDF_PATH'))
     # no registration, overrides registration as well
-    assert 'overriden_dir:{}'.format((idf_path / 'components' / 'hal').as_posix()) in ret.stdout, 'Failed to get overriden dir'
+    assert 'overridden_dir:{}'.format((idf_path / 'components' / 'hal').as_posix()) in ret.stdout, 'Failed to get overridden dir'
     append_to_file((test_app_copy / 'components' / 'hal' / 'CMakeLists.txt'), '\n'.join([
         '',
-        'idf_component_register(KCONFIG ${overriden_dir}/Kconfig)',
+        'idf_component_register(KCONFIG ${overridden_dir}/Kconfig)',
         'idf_component_get_property(kconfig ${COMPONENT_NAME} KCONFIG)',
-        'message(STATUS kconfig:${overriden_dir}/Kconfig)']))
+        'message(STATUS kconfig:${overridden_dir}/Kconfig)']))
     ret = idf_py('reconfigure', check=False)
     assert 'kconfig:{}'.format((idf_path / 'components' / 'hal').as_posix()) in ret.stdout, 'Failed to verify original `main` directory'
 
@@ -135,3 +153,14 @@ def test_version_in_component_cmakelist(idf_py: IdfPyFunc, test_app_copy: Path) 
     replace_in_file((test_app_copy / 'main' / 'CMakeLists.txt'), '# placeholder_before_idf_component_register',
                     '\n'.join(['if (NOT IDF_VERSION_MAJOR)', ' message(FATAL_ERROR "IDF version not set")', 'endif()']))
     idf_py('reconfigure')
+
+
+def test_unknown_component_error(idf_py: IdfPyFunc, test_app_copy: Path) -> None:
+    logging.info('When unknown component name is specified, correct error is shown')
+    replace_in_file(
+        test_app_copy / 'main' / 'CMakeLists.txt',
+        search='# placeholder_inside_idf_component_register',
+        replace='REQUIRES unknown',
+    )
+    ret = idf_py('reconfigure', check=False)
+    assert 'Failed to resolve component \'unknown\' required by component \'main\'' in ret.stderr

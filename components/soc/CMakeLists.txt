@@ -1,12 +1,6 @@
 idf_build_get_property(target IDF_TARGET)
 
-if(CONFIG_IDF_TARGET_ESP32C5_BETA3_VERSION)
-    set(target_folder "esp32c5/beta3")
-elseif(CONFIG_IDF_TARGET_ESP32C5_MP_VERSION)
-    set(target_folder "esp32c5/mp")
-else()
-    set(target_folder "${target}")
-endif()
+set(target_folder "${target}")
 
 # On Linux the soc component is a simple wrapper, without much functionality
 if(NOT ${target} STREQUAL "linux")
@@ -37,6 +31,14 @@ endif()
 
 if(CONFIG_SOC_DEDICATED_GPIO_SUPPORTED)
     list(APPEND srcs "${target_folder}/dedic_gpio_periph.c")
+endif()
+
+if(CONFIG_SOC_DEBUG_PROBE_SUPPORTED)
+    list(APPEND srcs "${target_folder}/debug_probe_periph.c")
+endif()
+
+if(CONFIG_SOC_EMAC_SUPPORTED)
+    list(APPEND srcs "${target_folder}/emac_periph.c")
 endif()
 
 if(CONFIG_SOC_GDMA_SUPPORTED)
@@ -123,6 +125,10 @@ if(CONFIG_SOC_TWAI_SUPPORTED)
     list(APPEND srcs "${target_folder}/twai_periph.c")
 endif()
 
+if(CONFIG_SOC_WDT_SUPPORTED)
+    list(APPEND srcs "${target_folder}/wdt_periph.c")
+endif()
+
 if(CONFIG_SOC_IEEE802154_SUPPORTED)
     if(NOT target STREQUAL "esp32h4")
         list(APPEND srcs "${target_folder}/ieee802154_periph.c")
@@ -150,6 +156,10 @@ endif()
 
 if(CONFIG_SOC_PAU_SUPPORTED)
     list(APPEND srcs "${target_folder}/system_retention_periph.c")
+endif()
+
+if(CONFIG_SOC_LCDCAM_CAM_SUPPORTED)
+    list(APPEND srcs "${target_folder}/cam_periph.c")
 endif()
 
 idf_component_register(SRCS ${srcs}

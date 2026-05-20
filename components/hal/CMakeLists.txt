@@ -5,9 +5,8 @@ set(includes "platform_port/include")
 
 # target specific include must be added before the generic one
 # because of the "include_next" directive used by the efuse_hal.h
-if(NOT ${target} STREQUAL "linux")
-    list(APPEND includes "${target}/include")
-endif()
+list(APPEND includes "${target}/include")
+
 list(APPEND includes "include")
 
 if(CONFIG_SOC_MPU_SUPPORTED)
@@ -91,6 +90,10 @@ if(NOT BOOTLOADER_BUILD)
 
     if(CONFIG_SOC_ISP_SUPPORTED)
         list(APPEND srcs "isp_hal.c")
+    endif()
+
+    if(CONFIG_SOC_LP_I2S_SUPPORTED)
+        list(APPEND srcs "lp_i2s_hal.c")
     endif()
 
     if(CONFIG_SOC_RMT_SUPPORTED)
@@ -217,6 +220,10 @@ if(NOT BOOTLOADER_BUILD)
         list(APPEND srcs "jpeg_hal.c")
     endif()
 
+    if(CONFIG_SOC_PPA_SUPPORTED)
+        list(APPEND srcs "ppa_hal.c")
+    endif()
+
     if(CONFIG_SOC_GPSPI_SUPPORTED)
         list(APPEND srcs
             "spi_hal.c"
@@ -256,6 +263,10 @@ if(NOT BOOTLOADER_BUILD)
         list(APPEND srcs "ds_hal.c")
     endif()
 
+    if(CONFIG_SOC_LCDCAM_CAM_SUPPORTED)
+        list(APPEND srcs "cam_hal.c")
+    endif()
+
     if(CONFIG_SOC_USB_SERIAL_JTAG_SUPPORTED)
         list(APPEND srcs "usb_serial_jtag_hal.c")
     endif()
@@ -266,26 +277,27 @@ if(NOT BOOTLOADER_BUILD)
                     "usb_wrap_hal.c")
     endif()
 
+    if(CONFIG_SOC_TOUCH_SENSOR_SUPPORTED)
+        list(APPEND srcs "${target}/touch_sensor_hal.c")
+        if(CONFIG_SOC_TOUCH_SENSOR_VERSION LESS 3)
+            list(APPEND srcs "touch_sensor_hal.c")
+        endif()
+    endif()
+
     if(${target} STREQUAL "esp32")
         list(APPEND srcs
-            "touch_sensor_hal.c"
-            "esp32/touch_sensor_hal.c"
             "esp32/gpio_hal_workaround.c")
     endif()
 
     if(${target} STREQUAL "esp32s2")
         list(APPEND srcs
-                    "touch_sensor_hal.c"
                     "xt_wdt_hal.c"
-                    "esp32s2/cp_dma_hal.c"
-                    "esp32s2/touch_sensor_hal.c")
+                    "esp32s2/cp_dma_hal.c")
     endif()
 
     if(${target} STREQUAL "esp32s3")
         list(APPEND srcs
-            "touch_sensor_hal.c"
             "xt_wdt_hal.c"
-            "esp32s3/touch_sensor_hal.c"
             "esp32s3/rtc_cntl_hal.c")
     endif()
 
@@ -317,4 +329,9 @@ if(CONFIG_HAL_DEFAULT_ASSERTION_LEVEL EQUAL 1)
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-u abort")
 elseif(CONFIG_HAL_DEFAULT_ASSERTION_LEVEL EQUAL 2)
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-u __assert_func")
+endif()
+
+if((CONFIG_IDF_TARGET_ESP32H2 OR CONFIG_IDF_TARGET_ESP32S2 OR CONFIG_IDF_TARGET_ESP32S3) AND
+   CONFIG_COMPILER_STATIC_ANALYZER AND CMAKE_C_COMPILER_ID STREQUAL "GNU") # TODO IDF-10234
+    target_compile_options(${COMPONENT_LIB} PRIVATE "-fno-analyzer")
 endif()

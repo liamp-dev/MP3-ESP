@@ -8,10 +8,7 @@
 
 #include "soc/soc_caps.h"
 #include "soc/periph_defs.h"
-
-#if SOC_PM_SUPPORT_TOP_PD
 #include "soc/regdma.h"
-#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,7 +33,7 @@ typedef struct {
     uint32_t link_num;
 } gdma_chx_reg_ctx_link_t;
 
-extern const gdma_chx_reg_ctx_link_t gdma_chx_regs_retention[SOC_GDMA_PAIRS_PER_GROUP_MAX][SOC_GDMA_PAIRS_PER_GROUP_MAX];
+extern const gdma_chx_reg_ctx_link_t gdma_chx_regs_retention[SOC_GDMA_NUM_GROUPS_MAX][SOC_GDMA_PAIRS_PER_GROUP_MAX];
 #endif
 
 #endif

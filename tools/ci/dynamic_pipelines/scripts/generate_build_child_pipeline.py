@@ -91,6 +91,7 @@ def main(arguments: argparse.Namespace) -> None:
             extra_default_build_targets=extra_default_build_targets,
             modified_components=arguments.modified_components,
             modified_files=arguments.modified_files,
+            ignore_app_dependencies_components=arguments.ignore_app_dependencies_components,
             ignore_app_dependencies_filepatterns=arguments.ignore_app_dependencies_filepatterns,
         )
 
@@ -212,15 +213,20 @@ if __name__ == '__main__':
 
     args = parser.parse_args()
 
+    if test_case_filters := os.getenv('TEST_CASE_FILTERS', None):
+        args.filter_expr = test_case_filters
+
     if os.getenv('IS_MR_PIPELINE') == '0' or os.getenv('BUILD_AND_TEST_ALL_APPS') == '1':
         print('Build and run all test cases, and compile all cmake apps')
         args.modified_components = None
         args.modified_files = None
+        args.ignore_app_dependencies_components = None
         args.ignore_app_dependencies_filepatterns = None
     elif args.filter_expr is not None:
         print('Build and run only test cases matching "%s"' % args.filter_expr)
         args.modified_components = None
         args.modified_files = None
+        args.ignore_app_dependencies_components = None
         args.ignore_app_dependencies_filepatterns = None
     else:
         print(

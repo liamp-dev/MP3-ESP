@@ -15,7 +15,6 @@
  *
  */
 
-
 #ifndef __ESP_WIFI_INTERNAL_H__
 #define __ESP_WIFI_INTERNAL_H__
 
@@ -46,7 +45,7 @@ typedef struct {
   */
 typedef enum {
     WIFI_LOG_NONE = 0,
-    WIFI_LOG_ERROR ,      /*enabled by default*/
+    WIFI_LOG_ERROR,       /*enabled by default*/
     WIFI_LOG_WARNING,     /*enabled by default*/
     WIFI_LOG_INFO,        /*enabled by default*/
     WIFI_LOG_DEBUG,       /*can be set in menuconfig*/
@@ -73,7 +72,6 @@ typedef enum {
 #define WIFI_LOG_SUBMODULE_IOCTL (1<<1) /*logs related to API calling*/
 #define WIFI_LOG_SUBMODULE_CONN  (1<<2) /*logs related to connecting*/
 #define WIFI_LOG_SUBMODULE_SCAN  (1<<3) /*logs related to scanning*/
-
 
 /**
  * @brief Initialize Wi-Fi Driver
@@ -214,7 +212,6 @@ esp_err_t esp_wifi_internal_wapi_deinit(void);
   *    - others  : failed to register the callback
   */
 esp_err_t esp_wifi_internal_reg_netstack_buf_cb(wifi_netstack_buf_ref_cb_t ref, wifi_netstack_buf_free_cb_t free);
-
 
 /**
   * @brief     The WiFi RX callback function
@@ -370,7 +367,7 @@ esp_err_t esp_wifi_internal_esp_wifi_he_md5_check(const char *md5);
   *
   * @return    A pointer to the memory allocated on success, NULL on failure
   */
-void *wifi_malloc( size_t size );
+void *wifi_malloc(size_t size);
 
 /**
   * @brief     Reallocate a chunk of memory for WiFi driver
@@ -382,7 +379,7 @@ void *wifi_malloc( size_t size );
   *
   * @return    A pointer to the memory allocated on success, NULL on failure
   */
-void *wifi_realloc( void *ptr, size_t size );
+void *wifi_realloc(void *ptr, size_t size);
 
 /**
   * @brief     Callocate memory for WiFi driver
@@ -394,7 +391,7 @@ void *wifi_realloc( void *ptr, size_t size );
   *
   * @return    A pointer to the memory allocated on success, NULL on failure
   */
-void *wifi_calloc( size_t n, size_t size );
+void *wifi_calloc(size_t n, size_t size);
 
 /**
   * @brief     Update WiFi MAC time
@@ -403,7 +400,7 @@ void *wifi_calloc( size_t n, size_t size );
   *
   * @return    Always returns ESP_OK
   */
-typedef esp_err_t (* wifi_mac_time_update_cb_t)( uint32_t time_delta );
+typedef esp_err_t (* wifi_mac_time_update_cb_t)(uint32_t time_delta);
 
 /**
   * @brief     Update WiFi MAC time
@@ -412,7 +409,7 @@ typedef esp_err_t (* wifi_mac_time_update_cb_t)( uint32_t time_delta );
   *
   * @return    Always returns ESP_OK
   */
-esp_err_t esp_wifi_internal_update_mac_time( uint32_t time_delta );
+esp_err_t esp_wifi_internal_update_mac_time(uint32_t time_delta);
 
 /**
   * @brief     Set current WiFi log level
@@ -539,7 +536,6 @@ void esp_wifi_power_domain_on(void);
  */
 void esp_wifi_power_domain_off(void);
 
-
 #if (CONFIG_FREERTOS_USE_TICKLESS_IDLE && SOC_PM_MODEM_RETENTION_BY_REGDMA)
 /**
   * @brief     Get wifi mac sleep retention hardware context configuration and size
@@ -618,13 +614,13 @@ esp_err_t esp_wifi_internal_set_spp_amsdu(wifi_interface_t ifidx, bool spp_cap, 
 void esp_wifi_internal_update_light_sleep_default_params(int min_freq_mhz, int max_freq_mhz);
 
 /**
- * @brief   Set the delay time for wifi to enter the sleep state when light sleep
+ * @brief   Set the min active time for wifi to enter the sleep state when light sleep
  *
- * @param   return_to_sleep_delay: minimum timeout time  for waiting to receive
+ * @param   min_active_time: minimum timeout time  for waiting to receive
  *                      data, when no data is received during the timeout period,
  *                      the wifi enters the sleep process.
  */
-void esp_wifi_set_sleep_delay_time(uint32_t return_to_sleep_delay);
+void esp_wifi_set_sleep_min_active_time(uint32_t min_active_time);
 
 /**
  * @brief   Set wifi keep alive time
@@ -632,6 +628,17 @@ void esp_wifi_set_sleep_delay_time(uint32_t return_to_sleep_delay);
  * @param   keep_alive_time: keep alive time
  */
 void esp_wifi_set_keep_alive_time(uint32_t keep_alive_time);
+
+/**
+  * @brief      Set the min broadcast data wait time for wifi to enter the sleep state
+  *
+  * @attention  Default sleep wait broadcast data time is 15000, Uint µs.
+  *
+  * @param      time: When the station knows through the beacon that the AP
+  *                   will send broadcast packet, it will wait for a minimum of
+  *                   wait_broadcast_data_time before entering the sleep process.
+  */
+void esp_wifi_set_sleep_wait_broadcast_data_time(uint32_t time);
 
 /**
  * @brief   Configure wifi beacon montior default parameters
